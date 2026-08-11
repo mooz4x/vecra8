@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VECRA-8 // DIRECTORATE OPERATIONS TERMINAL</title>
+<style>
+@font-face{font-family:'Reconex';src:url('assets/fonts/Reconex.ttf') format('truetype');}
+@font-face{font-family:'Tekinolodia';src:url('assets/fonts/Tekinolodia-Regular.ttf') format('truetype');}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --c:#00e5ff;--cdim:rgba(0,229,255,0.5);--cb:rgba(0,229,255,0.2);
+  --mg:#ec4a6c;--bg:#020b10;--panel:rgba(2,14,22,0.94);--grid:rgba(0,180,210,0.07);
+  --R:'Reconex',monospace;--T:'Tekinolodia',monospace;
+}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--c);font-family:var(--T);overflow:hidden;user-select:none;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:60px 60px;pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;inset:0;background-image:radial-gradient(circle,rgba(0,229,255,0.12) 1px,transparent 1px);background-size:60px 60px;background-position:30px 30px;pointer-events:none;z-index:0;}
+#scanlines{position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.04) 2px,rgba(0,0,0,0.04) 4px);pointer-events:none;z-index:300;}
+
+#app{position:relative;width:100vw;height:100vh;display:grid;
+  grid-template-columns:200px 1fr 240px;
+  grid-template-rows:34px 1fr 200px;z-index:1;}
+
+/* TOP BAR — no logo here */
+#topbar{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;border-bottom:1px solid var(--cb);background:rgba(0,6,12,0.98);}
+#tb-left{font-family:var(--R);font-size:8px;letter-spacing:.14em;color:var(--cdim);}
+#tb-right{font-family:var(--R);font-size:8px;color:var(--cdim);text-align:right;letter-spacing:.1em;}
+#clock{color:var(--c);font-size:12px;font-weight:bold;}
+
+/* LEFT */
+#left{grid-column:1;grid-row:2;border-right:1px solid var(--cb);padding:10px 8px;display:flex;flex-direction:column;gap:10px;overflow:hidden;background:var(--panel);}
+.port-block{border:1px solid var(--cb);padding:8px 7px;background:rgba(0,18,28,0.7);}
+.port-title{font-family:var(--R);font-size:10px;letter-spacing:.18em;padding-bottom:6px;border-bottom:1px solid var(--cb);margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.port-title::before{content:'';width:6px;height:6px;background:var(--c);box-shadow:0 0 6px var(--c);flex-shrink:0;}
+.irow{display:flex;align-items:center;gap:5px;margin-bottom:4px;}
+.ilbl{font-family:var(--R);font-size:7px;color:var(--cdim);width:16px;flex-shrink:0;}
+.ibar{flex:1;height:16px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.18);padding:0 6px;font-family:var(--R);font-size:7px;letter-spacing:.07em;color:rgba(0,229,255,0.75);display:flex;align-items:center;position:relative;overflow:hidden;}
+.ibar::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--f,50%);background:rgba(0,229,255,0.05);}
+.pfooter{font-family:var(--R);font-size:6px;color:var(--cdim);margin-top:5px;padding-top:4px;border-top:1px solid rgba(0,229,255,0.08);letter-spacing:.07em;line-height:1.6;}
+.syslog{margin-top:auto;}
+.sysline{font-family:var(--R);font-size:6px;color:var(--cdim);letter-spacing:.07em;line-height:1.8;}
+
+/* CENTER */
+#center{grid-column:2;grid-row:2;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+#path-canvas{position:absolute;inset:0;pointer-events:none;z-index:10;}
+
+/* LOGO — floating top-left of center area */
+#logo-float{position:absolute;top:35px;left:35px;z-index:20;}
+#logo-float svg{height:60px;width:auto;filter:drop-shadow(0 0 8px var(--c));}
+
+/* FLAG TAG */
+
+
+
+/* VESSEL CARD — top right of center */
+#vessel-card{position:absolute;top:35px;right:35px;z-index:20;width:222px;border:1px solid var(--cb);background:rgba(2,14,22,0.93);}
+#vc-header{font-family:var(--R);font-size:8px;letter-spacing:.15em;padding:4px 8px;background:rgba(0,229,255,0.1);border-bottom:1px solid var(--cb);text-align:center;}
+#vc-img{width:100%;height:150px;display:flex;align-items:center;justify-content:center;background:rgba(0,10,20,0.8);border-bottom:1px solid var(--cb);overflow:hidden;}
+#vc-img img{width:100%;height:100%;object-fit:cover;filter:drop-shadow(0 0 10px var(--c));}
+#vc-data{padding:5px 8px;display:flex;flex-direction:column;gap:2px;}
+.vc-row{font-family:var(--R);font-size:6.5px;letter-spacing:.07em;color:rgba(0,229,255,0.65);line-height:1.6;}
+.vc-row span{color:var(--c);}
+#vc-actions{display:flex;gap:3px;padding:5px 8px;border-top:1px solid var(--cb);}
+.vbtn{flex:1;height:18px;font-family:var(--R);font-size:6.5px;letter-spacing:.1em;border:1px solid;cursor:pointer;background:transparent;transition:all .15s;}
+.vbtn.app{border-color:var(--c);color:var(--c);}.vbtn.app:hover{background:rgba(0,229,255,.15);}
+.vbtn.ins{border-color:rgba(255,190,0,.6);color:rgba(255,190,0,.9);}.vbtn.ins:hover{background:rgba(255,190,0,.08);}
+.vbtn.flg{border-color:var(--mg);color:var(--mg);}.vbtn.flg:hover{background:rgba(236,74,108,.1);}
+
+/* LOWER THIRD — floating in CENTER bottom-left */
+#lower-third{position:absolute;bottom:22px;left:22px;z-index:20;width:27%;height:17%;pointer-events:none;}
+#lower-third img{width:100%;height:100%;object-fit:fill;}
+
+/* GLOBE */
+#globe-wrap{position:relative;width:624px;height:624px;cursor:grab;z-index:5;}
+#globe-wrap:active{cursor:grabbing;}
+canvas#globe{width:624px;height:624px;border-radius:50%;}
+#globe-ring{position:absolute;inset:-3px;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,229,255,.2),0 0 60px rgba(0,70,255,.3),0 0 120px rgba(0,30,150,.15);}
+
+/* RIGHT */
+#right{grid-column:3;grid-row:2;border-left:1px solid var(--cb);display:flex;flex-direction:column;background:var(--panel);}
+#right-header{height:5px;background:var(--c);box-shadow:0 0 10px var(--c);}
+.pslot{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-bottom:1px solid var(--cb);cursor:pointer;transition:background .15s;flex:1;}
+.pslot:hover{background:rgba(0,229,255,0.04);}.pslot.active{background:rgba(0,229,255,0.07);}
+.pnum{font-family:var(--R);font-size:16px;color:var(--c);opacity:.55;line-height:1;letter-spacing:.1em;}
+.pslot.active .pnum{opacity:1;}
+.pgwrap{position:relative;width:100px;height:100px;flex-shrink:0;}
+canvas.mglo{width:100px;height:100px;border-radius:50%;}
+.pgwrap::after{content:'';position:absolute;inset:-2px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,229,255,.2),0 0 14px rgba(0,50,200,.3);pointer-events:none;}
+.pinfo{width:100%;text-align:center;}
+.pname{font-family:var(--R);font-size:16px;letter-spacing:.10em;color:var(--c);margin-bottom:3px;display:block;line-height:1.2;}
+.pstat{font-family:var(--R);font-size:14px;letter-spacing:.06em;color:var(--cdim);margin-bottom:4px;}
+.pbars{display:flex;flex-direction:column;gap:2px;} .pnews{font-family:var(--R);font-size:14px;letter-spacing:.05em;color:var(--cdim);line-height:1.6;min-height:44px;padding:3px 0;} .pnews.unrest{color:#ff4466;} .pnews-cat{font-size:11px;letter-spacing:.12em;opacity:.7;margin-bottom:2px;}
+.pbar{height:2px;background:rgba(0,229,255,0.08);border-radius:1px;overflow:hidden;}
+.pbar-fill{height:100%;background:var(--c);box-shadow:0 0 3px var(--c);}
+#rdata{padding:8px 12px;border-top:1px solid var(--cb);display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.dcell{display:flex;flex-direction:column;gap:1px;}
+.dval{font-family:var(--R);font-size:11px;color:var(--c);}
+.dlbl{font-family:var(--R);font-size:6px;color:var(--cdim);letter-spacing:.1em;}
+.dotrow{display:flex;gap:4px;margin-top:3px;}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--c);opacity:.25;}
+.dot.on{opacity:1;box-shadow:0 0 4px var(--c);}
+.srow{display:flex;align-items:center;gap:5px;font-family:var(--R);font-size:7px;letter-spacing:.07em;color:var(--cdim);padding:2px 0;}
+.sdot{width:5px;height:5px;border-radius:50%;background:var(--c);box-shadow:0 0 4px var(--c);flex-shrink:0;animation:blink 1.8s ease-in-out infinite;}
+.sdot.w{background:var(--mg);box-shadow:0 0 4px var(--mg);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+
+/* BOTTOM BAR — weather / trade+stocks / inbound / outbound / status */
+#bottom{grid-column:1/-1;grid-row:3;border-top:1px solid var(--cb);
+  display:grid;
+  grid-template-columns:11fr 19fr 20fr 17fr 4fr;
+  background:rgba(0,5,10,0.98);overflow:hidden;}
+
+/* WEATHER */
+#bweather{border-right:1px solid var(--cb);padding:6px 7px;display:flex;flex-direction:column;gap:5px;overflow:hidden;}
+.wx-card{background:rgba(0,15,24,0.9);border:1px solid var(--cb);padding:5px 7px;}
+.wx-city-lbl{font-family:var(--R);font-size:7px;letter-spacing:.14em;color:var(--c);text-align:right;margin-bottom:3px;padding-bottom:3px;border-bottom:1px solid var(--cb);}
+.wx-body{display:flex;align-items:center;gap:6px;}
+.wx-icon{font-size:20px;line-height:1;flex-shrink:0;}
+.wx-temp-big{font-family:var(--R);font-size:18px;color:var(--c);line-height:1;flex-shrink:0;}
+.wx-unit{font-family:var(--R);font-size:8px;color:var(--cdim);flex-shrink:0;}
+.wx-details{font-family:var(--R);font-size:6px;color:var(--cdim);letter-spacing:.05em;line-height:1.9;margin-left:3px;}
+.syslog2{margin-top:auto;padding-top:4px;border-top:1px solid rgba(0,229,255,0.08);}
+.sysline2{font-family:var(--R);font-size:5.5px;color:var(--cdim);letter-spacing:.06em;line-height:1.8;}
+
+/* TRADE — stocks left, chart right */
+#btrade{border-right:1px solid var(--cb);display:grid;grid-template-columns:165px 1fr;overflow:hidden;}
+#stock-list{border-right:1px solid var(--cb);display:flex;flex-direction:column;overflow:hidden;}
+.btrade-lbl{font-family:var(--R);font-size:6.5px;letter-spacing:.1em;color:var(--c);padding:3px 6px;border-bottom:1px solid var(--cb);flex-shrink:0;}
+.stock-row{display:flex;align-items:center;gap:5px;padding:2px 6px;border-bottom:1px solid rgba(0,229,255,0.07);flex:1;}
+.sflag{font-size:10px;flex-shrink:0;}
+.snames{flex:1;min-width:0;}
+.sname{font-family:var(--R);font-size:7px;color:var(--c);letter-spacing:.04em;}
+.ssub{font-family:var(--R);font-size:5.5px;color:var(--cdim);}
+.spct{font-family:var(--R);font-size:8px;font-weight:bold;flex-shrink:0;min-width:36px;text-align:right;}
+.spct.up{color:#4cff7a;}.spct.dn{color:var(--mg);}
+#chart-wrap{position:relative;display:flex;flex-direction:column;overflow:hidden;}
+.chart-lbl{font-family:var(--R);font-size:6.5px;letter-spacing:.1em;color:var(--c);padding:3px 6px;border-bottom:1px solid var(--cb);flex-shrink:0;}
+#trade-canvas-wrap{flex:1;position:relative;}
+canvas#trade-canvas{position:absolute;inset:0;width:100%;height:100%;}
+
+/* INBOUND */
+#binbound{border-right:1px solid var(--cb);display:flex;flex-direction:column;overflow:hidden;}
+/* OUTBOUND */
+#boutbound{display:flex;flex-direction:column;overflow:hidden;}
+.traffic-header-bar{font-family:var(--R);font-size:10px;letter-spacing:.18em;padding:8px 12px 6px;flex-shrink:0;}
+.in-header{background:rgba(0,140,160,0.5);color:#ffffff;border-bottom:1px solid rgba(0,200,220,0.3);}
+.out-header{background:rgba(160,20,50,0.5);color:#ffffff;border-bottom:1px solid rgba(200,50,80,0.3);}
+.traffic-btns{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;padding:8px 10px;align-content:start;}
+.tbtn{height:32px;font-family:var(--R);font-size:8px;letter-spacing:.08em;display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 10px;cursor:pointer;transition:all .12s;border:none;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%);}
+.tbtn.in{background:#1a9aaa;color:#001a20;}.tbtn.in:hover,.tbtn.in.act{background:#22c0d8;color:#001a20;}
+.tbtn.out{background:#c0204a;color:#000;}.tbtn.out:hover,.tbtn.out.act{background:#e8305e;color:#000;}
+.tbtn.flagged{background:rgba(200,140,0,0.5);color:rgba(255,200,0,0.9);}
+.tbtn-lbl{font-weight:bold;font-size:8px;}.tbtn-arr{font-size:11px;margin-right:8px;font-weight:bold;}
+
+/* RIGHT STATUS */
+#bright{padding:6px 8px;display:flex;flex-direction:column;gap:4px;justify-content:center;}
+</style>
+</head>
+<body>
+<div id="scanlines"></div>
+<div id="app">
+
+<!-- TOP BAR — no logo -->
+<div id="topbar">
+  <div id="tb-left">VECRA-8 // DIRECTORATE OPERATIONS TERMINAL &nbsp;|&nbsp; NODE: ERT-07 &nbsp;|&nbsp; UPLINK: NOMINAL</div>
+  <div id="tb-right"><div id="clock">--:--:--</div><div>SOL DATE 2241.08.11</div></div>
+</div>
+
+<!-- LEFT -->
+<div id="left">
+  <div class="port-block">
+    <div class="port-title">PORT &ndash; A</div>
+    <div class="irow"><div class="ilbl">01</div><div class="ibar" style="--f:72%">VESSEL MANIFEST ALPHA</div></div>
+    <div class="irow"><div class="ilbl">02</div><div class="ibar" style="--f:45%">CARGO CLASS: TERTIUM</div></div>
+    <div class="irow"><div class="ilbl">03</div><div class="ibar" style="--f:88%">ENTRY CLEARANCE PENDING</div></div>
+    <div class="irow"><div class="ilbl">04</div><div class="ibar" style="--f:30%">TAX LEVY: 4.2%</div></div>
+    <div class="irow"><div class="ilbl">05</div><div class="ibar" style="--f:60%">SECURITY SCAN: ACTIVE</div></div>
+    <div class="irow"><div class="ilbl">06</div><div class="ibar" style="--f:20%">BAYS AVAILABLE: 3/8</div></div>
+    <div class="pfooter">ERT-07 | SECTOR ALPHA-1 | QUEUE: 12</div>
+  </div>
+  <div class="port-block">
+    <div class="port-title">PORT &ndash; B</div>
+    <div class="irow"><div class="ilbl">01</div><div class="ibar" style="--f:55%">VESSEL MANIFEST BETA</div></div>
+    <div class="irow"><div class="ilbl">02</div><div class="ibar" style="--f:80%">CARGO CLASS: QUINIUM</div></div>
+    <div class="irow"><div class="ilbl">03</div><div class="ibar" style="--f:40%">ENTRY CLEARANCE: HOLD</div></div>
+    <div class="irow"><div class="ilbl">04</div><div class="ibar" style="--f:65%">TAX LEVY: 6.8%</div></div>
+    <div class="irow"><div class="ilbl">05</div><div class="ibar" style="--f:90%">SECURITY SCAN: FLAGGED</div></div>
+    <div class="irow"><div class="ilbl">06</div><div class="ibar" style="--f:50%">BAYS AVAILABLE: 1/6</div></div>
+    <div class="pfooter">ERT-07 | SECTOR BETA-2 | QUEUE: 7</div>
+  </div>
+  <div class="syslog">
+    <div class="sysline">VECRA-8 DIRECTORATE TERMINAL v2241.08 | BUILD 4471-ALPHA</div>
+    <div class="sysline">STC OPERATOR: COMMANDER [UNASSIGNED] | CLEARANCE: DELTA-4</div>
+    <div class="sysline">UPLINK: NOMINAL | LATENCY: 0.003ms | ENCRYPTION: AES-9216</div>
+    <div class="sysline">LAST SYNC: SOL 2241.08.11 | NINEFOLD COMPACT AUTHORITY ACTIVE</div>
+  </div>
+</div>
+
+<!-- CENTER -->
+<div id="center">
+  <canvas id="path-canvas"></canvas>
+
+  <!-- LOGO floating top-left of center -->
+  <div id="logo-float">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916.26 791.38">
+      <style>.ls{fill:#73ccd7;}</style>
+      <g><path class="ls" d="M56.76,262.32v53.89l67.7,49.25h16.9l-.1-104.49h31.19l.29,135.01h-59.29l-88.07-63.83v-69.82h31.39Z"/><path class="ls" d="M344.55,292.35h-124.96v39.79l18.25-25.21h106.71v30.71h-90.59l-19.8,27.43h110.38v30.9h-156.35v-134.43h156.35v30.81Z"/><path class="ls" d="M492.69,292.74h-80.73l-20.47,23.37v48.67h130.95v31.19h-162.43v-91.65l37.47-43.17h127.09c0,5.79.03,14.45.1,25.98.13,11.59.19,20.34.19,26.27h-32.16v-20.67Z"/><path class="ls" d="M540.3,395.97v-61.23h128.73v-23.47l-18.16-18.54h-77.06v29.36h-31.48v-60.84h121.58l36.6,37.28v67.6h-18.83l17.29,29.84h-36.02l-17.19-29.84h-73.97v29.84h-31.48Z"/><path class="ls" d="M849.13,395.59v-41.72l-43.46,42.1h-89.71v-60.94l95.99-74.55h68.47l.19,135.1h-31.48ZM849.03,310.22v-18.54h-25.88l-75.52,58.52.39,14.49h44.62l56.4-54.47Z"/></g>
+      <g><path class="ls" d="M820.29,57.23l-70.42,121.97H156.12L85.7,57.23h734.59M891.83,15.93H14.16l118.11,204.58h641.45L891.83,15.93h0Z"/><path class="ls" d="M577.24,478.2l-124.25,215.21-124.25-215.21h248.5M648.78,436.89h-391.58l195.79,339.12,195.79-339.12h0Z"/></g>
+    </svg>
+  </div>
+
+
+  <!-- VESSEL CARD -->
+  <div id="vessel-card">
+    <div id="vc-header">CURRENT INBOUND</div>
+    <div id="vc-img"><img id="vc-ship-img" src="assets/icons/Vessel2.png" alt="vessel"/></div>
+    <div id="vc-data">
+      <div class="vc-row">CLASS: <span id="vd-class">CARGO TIER-1</span></div>
+      <div class="vc-row">MANIFEST: <span id="vd-manifest">400 KILO TON [HELIUM-3]</span></div>
+      <div class="vc-row">CREW: <span id="vd-crew">8</span></div>
+      <div class="vc-row">DESTINATION: <span id="vd-dest">NEW BRAZIL</span></div>
+      <div class="vc-row">TRANSIT DURATION: <span id="vd-qt">72 HRS</span></div>
+    </div>
+    <div id="vc-actions">
+      <button class="vbtn app" id="btn-approve">APPROVE</button>
+      <button class="vbtn ins" id="btn-inspect">INSPECT</button>
+      <button class="vbtn flg" id="btn-flag">FLAG</button>
+    </div>
+  </div>
+
+  <!-- GLOBE -->
+  <div id="globe-wrap">
+    <canvas id="globe" width="1248" height="1248"></canvas>
+    <div id="globe-ring"></div>
+  </div>
+
+  <!-- LOWER THIRD SVG floating bottom-left of center -->
+  <div id="lower-third">
+    <img src="assets/svg/LowerThird-System_Indicator.svg" alt="Terra Control"/>
+  </div>
+</div>
+
+<!-- RIGHT -->
+<div id="right">
+  <div id="right-header"></div>
+  <div class="pslot active" onclick="selectPlanet(this)">
+    <div class="pgwrap"><canvas class="mglo" data-pi="0" width="128" height="128"></canvas></div>
+    <div class="pinfo"><div class="pname"><span class="pnum">01</span>TERRA PRIME</div><div class="pstat">STATUS: NOMINAL</div>
+      <div class="pnews-cat" id="pcat-0">TRADE</div><div class="pnews" id="pnews-0">Initializing feed...</div></div>
+  </div>
+  <div class="pslot" onclick="selectPlanet(this)">
+    <div class="pgwrap"><canvas class="mglo" data-pi="1" width="128" height="128"></canvas></div>
+    <div class="pinfo"><div class="pname"><span class="pnum">02</span>ARES STATION</div><div class="pstat">STATUS: ELEVATED</div>
+      <div class="pnews-cat" id="pcat-1">TRADE</div><div class="pnews" id="pnews-1">Initializing feed...</div></div>
+  </div>
+  <div class="pslot" onclick="selectPlanet(this)">
+    <div class="pgwrap"><canvas class="mglo" data-pi="2" width="128" height="128"></canvas></div>
+    <div class="pinfo"><div class="pname"><span class="pnum">03</span>JOVIAN REACH</div><div class="pstat">STATUS: RESTRICTED</div>
+      <div class="pnews-cat" id="pcat-2">TRADE</div><div class="pnews" id="pnews-2">Initializing feed...</div></div>
+  </div>
+  <div id="rdata">
+    <div class="dcell"><div class="dval">0324.111</div><div class="dlbl">COORD-X</div>
+      <div class="dotrow"><div class="dot on"></div><div class="dot on"></div><div class="dot"></div><div class="dot on"></div><div class="dot"></div><div class="dot"></div></div></div>
+    <div class="dcell"><div class="dval">984.111</div><div class="dlbl">COORD-Y</div>
+      <div class="dotrow"><div class="dot"></div><div class="dot on"></div><div class="dot on"></div><div class="dot"></div><div class="dot on"></div><div class="dot"></div></div></div>
+  </div>
+  <div style="padding:4px 10px;">
+    <div class="srow"><div class="sdot"></div>UPLINK NOMINAL — SOL RELAY ACTIVE</div>
+    <div class="srow"><div class="sdot w"></div>PORT-B SCAN FLAGGED — SRS ALERT LEVEL 2</div>
+    <div class="srow"><div class="sdot"></div>LEADERBOARD SYNC — CYCLE 14 COMPLETE</div>
+    <div class="srow"><div class="sdot"></div>NINEFOLD COMPACT — TREATY NODE STABLE</div>
+  </div>
+</div>
+
+<!-- BOTTOM -->
+<div id="bottom">
+
+  <!-- WEATHER -->
+  <div id="bweather">
+    <div class="wx-card">
+      <div class="wx-city-lbl" id="wx1-city">METRO JAKARTA</div>
+      <div class="wx-body"><div class="wx-icon" id="wx1-icon">🌙</div><div class="wx-temp-big" id="wx1-temp">29</div><div class="wx-unit">°C|°F</div><div class="wx-details" id="wx1-det">Precipitation: 0%<br>Humidity: 60%<br>Wind: 10 km/h</div></div>
+    </div>
+    <div class="wx-card">
+      <div class="wx-city-lbl" id="wx2-city">NEW BRAZIL</div>
+      <div class="wx-body"><div class="wx-icon" id="wx2-icon">☁</div><div class="wx-temp-big" id="wx2-temp">14</div><div class="wx-unit">°C|°F</div><div class="wx-details" id="wx2-det">Precipitation: 10%<br>Humidity: 89%<br>Wind: 14 km/h</div></div>
+    </div>
+    <div class="syslog2">
+      <div class="sysline2">VECRA-8 DIRECTORATE TERMINAL v2241.08 | BUILD 4471-ALPHA</div>
+      <div class="sysline2">STC OPERATOR: COMMANDER [UNASSIGNED] | CLEARANCE: DELTA-4</div>
+      <div class="sysline2">UPLINK: NOMINAL | LATENCY: 0.003ms | ENC: AES-9216</div>
+      <div class="sysline2">LAST SYNC: SOL 2241.08.11 | NINEFOLD COMPACT AUTHORITY ACTIVE</div>
+    </div>
+  </div>
+
+  <!-- TRADE = stocks + chart -->
+  <div id="btrade">
+    <div id="stock-list">
+      <div class="btrade-lbl">GTX INDICES // LIVE</div>
+      <div class="stock-row"><div class="sflag">🇺🇸</div><div class="snames"><div class="sname">NSDQ100</div><div class="ssub">NASDAQ100 Ind...</div></div><div class="spct up" id="s1">+0.22%</div></div>
+      <div class="stock-row"><div class="sflag">🇩🇪</div><div class="snames"><div class="sname">GER40</div><div class="ssub">GER40 Index</div></div><div class="spct dn" id="s2">-0.13%</div></div>
+      <div class="stock-row"><div class="sflag">🇨🇦</div><div class="snames"><div class="sname">Canada60</div><div class="ssub">Canada 60 Giant...</div></div><div class="spct up" id="s3">+0.16%</div></div>
+      <div class="stock-row"><div class="sflag">🇫🇷</div><div class="snames"><div class="sname">FRA40</div><div class="ssub">FRA40 Index</div></div><div class="spct dn" id="s4">-0.13%</div></div>
+      <div class="stock-row"><div class="sflag">🇺🇸</div><div class="snames"><div class="sname">SPX500</div><div class="ssub">S&P500 Index</div></div><div class="spct up" id="s5">+0.11%</div></div>
+      <div class="stock-row"><div class="sflag">🇬🇧</div><div class="snames"><div class="sname">UK100</div><div class="ssub">UK100 Index</div></div><div class="spct dn" id="s6">-0.02%</div></div>
+      <div class="stock-row"><div class="sflag">🇺🇸</div><div class="snames"><div class="sname">USDOLLAR</div><div class="ssub">US Dollar Index</div></div><div class="spct up" id="s7">+0.04%</div></div>
+      <div class="stock-row"><div class="sflag">🇩🇪</div><div class="snames"><div class="sname">DJ30</div><div class="ssub">DJ30 Index</div></div><div class="spct dn" id="s8">-0.01%</div></div>
+    </div>
+    <div id="chart-wrap">
+      <div class="chart-lbl">GALACTIC TRADE TRACKER // GTX LIVE FEED</div>
+      <div id="trade-canvas-wrap"><canvas id="trade-canvas"></canvas></div>
+    </div>
+  </div>
+
+  <!-- INBOUND -->
+  <div id="binbound">
+    <div class="traffic-header-bar in-header">INBOUND TRAFFIC</div>
+    <div class="traffic-btns" id="inbound-btns">
+      <div class="tbtn in act"><span class="tbtn-lbl">VESSEL 01</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn in"><span class="tbtn-lbl">VESSEL 02</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn in"><span class="tbtn-lbl">VESSEL 03</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn in"><span class="tbtn-lbl">VESSEL 04</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn in"><span class="tbtn-lbl">VESSEL 05</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn in flagged"><span class="tbtn-lbl">VESSEL 06</span><span class="tbtn-arr">⚠</span></div>
+    </div>
+  </div>
+
+  <!-- OUTBOUND -->
+  <div id="boutbound">
+    <div class="traffic-header-bar out-header">OUTBOUND TRAFFIC</div>
+    <div class="traffic-btns" id="outbound-btns">
+      <div class="tbtn out act"><span class="tbtn-lbl">VESSEL 01</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn out"><span class="tbtn-lbl">VESSEL 02</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn out"><span class="tbtn-lbl">VESSEL 03</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn out"><span class="tbtn-lbl">VESSEL 04</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn out"><span class="tbtn-lbl">VESSEL 05</span><span class="tbtn-arr">▶</span></div>
+      <div class="tbtn out"><span class="tbtn-lbl">VESSEL 06</span><span class="tbtn-arr">▶</span></div>
+    </div>
+  </div>
+
+  <!-- STATUS -->
+  <div id="bright">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px;">
+      <div class="dcell"><div class="dval" style="font-size:9px;">0324.111</div><div class="dlbl">COORD-X</div></div>
+      <div class="dcell"><div class="dval" style="font-size:9px;">984.111</div><div class="dlbl">COORD-Y</div></div>
+    </div>
+    <div class="srow"><div class="sdot"></div>UPLINK NOMINAL</div>
+    <div class="srow"><div class="sdot w"></div>PORT-B FLAGGED</div>
+    <div class="srow"><div class="sdot"></div>LEADERBOARD SYNC</div>
+    <div class="srow"><div class="sdot"></div>COMPACT STABLE</div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// CLOCK
+function tick(){const n=new Date();document.getElementById('clock').textContent=[n.getHours(),n.getMinutes(),n.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');}
+setInterval(tick,1000);tick();
+function selectPlanet(el){document.querySelectorAll('.pslot').forEach(s=>s.classList.remove('active'));el.classList.add('active');}
+
+// WEATHER
+const wxPairs=[
+  [{city:'METRO JAKARTA',icon:'🌙',temp:29,det:'Precipitation: 0%<br>Humidity: 60%<br>Wind: 10 km/h'},{city:'NEW BRAZIL',icon:'☁',temp:14,det:'Precipitation: 10%<br>Humidity: 89%<br>Wind: 14 km/h'}],
+  [{city:'PORT HADES',icon:'☀',temp:427,det:'Precipitation: NONE<br>Pressure: 0.003 bar<br>Wind: NONE'},{city:'VASHTI REACH',icon:'🌫',temp:62,det:'Precipitation: H2SO4<br>Sulfuric Drift: HIGH<br>Wind: 360 km/h'}],
+  [{city:'CALLISTO DRIFT',icon:'❄',temp:-139,det:'Precipitation: N/A<br>Rad Level: ELEVATED<br>Pressure: 0 bar'},{city:"NEREID'S END",icon:'🌑',temp:-218,det:'Magnetosphere: OFF<br>Wind: 580 km/h<br>Signal: DEGRADED'}],
+];
+let wxIdx=0;
+function updateWX(){const p=wxPairs[wxIdx%wxPairs.length];['1','2'].forEach((n,i)=>{document.getElementById(`wx${n}-city`).textContent=p[i].city;document.getElementById(`wx${n}-icon`).textContent=p[i].icon;document.getElementById(`wx${n}-temp`).textContent=p[i].temp;document.getElementById(`wx${n}-det`).innerHTML=p[i].det;});wxIdx++;}
+setInterval(updateWX,30000);
+
+// ── GLOBE WITH EARTH CONTINENTS ─────────────────────────────────────────
+function makeGlobe(canvas, opts={}){
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height,R=W*.46,cx=W/2,cy=H/2;
+  const{dotCount=80,mini=false,spin=0,earth=false}=opts;
+  let rX=.28,rY=0,drag=false,lx,ly,vx=0,vy=0;
+
+
+  // Simplified Earth continent outlines as lat/lon polygon chains
+  // [lat_deg, lon_deg] arrays, converted to radians
+  const D=Math.PI/180;
+  const continents=[
+    // North America outline (simplified)
+    [[70,-140],[70,-60],[50,-55],[45,-52],[25,-80],[15,-87],[8,-77],[10,-75],[5,-77],[10,-83],[20,-87],[25,-90],[30,-97],[32,-117],[35,-120],[42,-124],[49,-124],[60,-138],[70,-140]],
+    // South America
+    [[12,-71],[10,-62],[5,-52],[0,-50],[-5,-35],[-10,-37],[-23,-43],[-33,-52],[-55,-65],[-55,-68],[-42,-73],[-30,-71],[-18,-70],[-5,-80],[5,-77],[12,-71]],
+    // Europe
+    [[71,28],[70,32],[69,18],[60,5],[51,2],[44,0],[36,5],[36,28],[42,28],[45,30],[47,22],[48,18],[54,18],[58,22],[60,25],[65,14],[71,28]],
+    // Africa
+    [[37,10],[37,38],[30,32],[12,44],[2,42],[-10,40],[-34,26],[-34,18],[-22,14],[-5,9],[5,2],[15,-17],[22,-16],[30,-10],[37,10]],
+    // Asia (simplified)
+    [[70,30],[70,60],[70,140],[60,143],[50,142],[43,132],[35,119],[22,114],[10,100],[5,100],[1,104],[5,103],[10,99],[20,93],[22,92],[15,80],[8,77],[22,60],[25,56],[30,49],[42,50],[55,60],[60,60],[70,30]],
+    // Australia
+    [[-15,129],[-13,136],[-15,136],[-15,142],[-28,153],[-38,146],[-38,141],[-32,130],[-25,113],[-20,114],[-15,129]],
+  ];
+
+  // Convert continent coords to 3D sphere points
+  function latLonToXYZ(latDeg, lonDeg){
+    const lat=latDeg*D, lon=lonDeg*D;
+    return[Math.cos(lat)*Math.sin(lon), Math.sin(lat), Math.cos(lat)*Math.cos(lon)];
+  }
+  const continentPaths=continents.map(poly=>poly.map(([la,lo])=>latLonToXYZ(la,lo)));
+
+  // Random node dots on sphere
+  const dots=[];
+  for(let i=0;i<dotCount;i++){
+    const lat=Math.asin(2*Math.random()-1),lon=Math.random()*Math.PI*2;
+    dots.push({lat,lon,br:.3+Math.random()*.7,sz:mini?.5+Math.random()*1.1:.7+Math.random()*1.8,ph:Math.random()*Math.PI*2});
+  }
+  // Constellation lines
+  const conns=[];
+  if(!mini&&!earth){
+    for(let i=0;i<dots.length;i++)
+      for(let j=i+1;j<dots.length&&conns.length<120;j++){
+        if(Math.hypot(dots[i].lat-dots[j].lat,dots[i].lon-dots[j].lon)<.38)conns.push([i,j]);
+      }
+  }
+
+  function rotateXYZ(x,y,z){
+    const sy=Math.sin(rY),cy2=Math.cos(rY);
+    const x1=x*cy2+z*sy;z=-x*sy+z*cy2;x=x1;
+    const sx=Math.sin(rX),cx2=Math.cos(rX);
+    const y1=y*cx2-z*sx;z=y*sx+z*cx2;y=y1;
+    return{sx:cx+x*R,sy:cy-y*R,z};
+  }
+  function proj(lat,lon){
+    let x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon);
+    return rotateXYZ(x,y,z);
+  }
+
+  let t=0;
+  function draw(){
+    t+=.016;ctx.clearRect(0,0,W,H);
+    // sphere bg
+    const g=ctx.createRadialGradient(cx-R*.15,cy-R*.15,R*.05,cx,cy,R);
+    if(earth){g.addColorStop(0,'#0a2560');g.addColorStop(.5,'#061540');g.addColorStop(1,'#020820');}
+    else{g.addColorStop(0,mini?'#061a38':'#071e50');g.addColorStop(.55,mini?'#031020':'#040e2e');g.addColorStop(1,'#010810');}
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle=g;ctx.fill();
+
+    if(earth){
+      // Draw continent outlines
+      continentPaths.forEach(poly=>{
+        ctx.beginPath();
+        let first=true;
+        poly.forEach(([x,y,z])=>{
+          const p=rotateXYZ(x,y,z);
+          if(p.z<0){first=true;return;}
+          const alpha=Math.pow(Math.max(0,p.z),.3);
+          if(first){ctx.beginPath();ctx.moveTo(p.sx,p.sy);first=false;}
+          else ctx.lineTo(p.sx,p.sy);
+        });
+        ctx.strokeStyle='rgba(0,200,255,0.55)';ctx.lineWidth=1.2;ctx.stroke();
+        // Fill continents subtly
+        ctx.fillStyle='rgba(0,100,180,0.12)';ctx.fill();
+      });
+      // Latitude lines (subtle)
+      for(let la=-60;la<=60;la+=30){
+        ctx.beginPath();let ff=true;
+        for(let lo=-180;lo<=180;lo+=5){
+          const p=proj(la*D,lo*D);if(p.z<0){ff=true;continue;}
+          ff?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);ff=false;
+        }
+        ctx.strokeStyle='rgba(0,150,200,0.08)';ctx.lineWidth=.5;ctx.stroke();
+      }
+      // Longitude lines
+      for(let lo=-180;lo<=180;lo+=45){
+        ctx.beginPath();let ff=true;
+        for(let la=-85;la<=85;la+=5){
+          const p=proj(la*D,lo*D);if(p.z<0){ff=true;continue;}
+          ff?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);ff=false;
+        }
+        ctx.strokeStyle='rgba(0,150,200,0.06)';ctx.lineWidth=.5;ctx.stroke();
+      }
+    }
+
+    // Constellation lines (non-earth)
+    if(!mini&&!earth) conns.forEach(([i,j])=>{
+      const a=proj(dots[i].lat,dots[i].lon),b=proj(dots[j].lat,dots[j].lon);
+      if(a.z<.1||b.z<.1)return;
+      ctx.strokeStyle=`rgba(0,180,255,${Math.min(a.z,b.z)*.14})`;ctx.lineWidth=.5;
+      ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke();
+    });
+
+    // City/node dots
+    dots.forEach(d=>{
+      const p=proj(d.lat,d.lon);if(p.z<.05)return;
+      const pulse=.7+.3*Math.sin(t*1.8+d.ph);const a=p.z*d.br*pulse;const sz=d.sz*(.4+p.z*.6);
+      const dg=ctx.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,sz*3.5);
+      dg.addColorStop(0,`rgba(0,200,255,${a*.7})`);dg.addColorStop(1,'transparent');
+      ctx.fillStyle=dg;ctx.beginPath();ctx.arc(p.sx,p.sy,sz*3.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=`rgba(180,230,255,${a})`;ctx.beginPath();ctx.arc(p.sx,p.sy,sz,0,Math.PI*2);ctx.fill();
+    });
+
+    // Atmosphere
+    const limb=ctx.createRadialGradient(cx,cy,R*.6,cx,cy,R);
+    limb.addColorStop(0,'transparent');limb.addColorStop(1,earth?'rgba(0,80,220,.35)':'rgba(0,50,180,.3)');
+    ctx.fillStyle=limb;ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle='rgba(0,180,220,.2)';ctx.lineWidth=mini?1:1.5;ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();
+
+    rY+=spin;
+    if(!drag){rY+=vx;rX+=vy;vx*=.93;vy*=.93;rX=Math.max(-Math.PI/2,Math.min(Math.PI/2,rX));}
+  }
+  function loop(){draw();requestAnimationFrame(loop);}loop();
+
+  if(!mini){
+    canvas.addEventListener('mousedown',e=>{drag=true;lx=e.clientX;ly=e.clientY;vx=vy=0;});
+    window.addEventListener('mousemove',e=>{if(!drag)return;vx=(e.clientX-lx)*.005;vy=(e.clientY-ly)*.005;rY+=vx;rX=Math.max(-Math.PI/2,Math.min(Math.PI/2,rX+vy));lx=e.clientX;ly=e.clientY;});
+    window.addEventListener('mouseup',()=>{drag=false;});
+    canvas.addEventListener('touchstart',e=>{drag=true;lx=e.touches[0].clientX;ly=e.touches[0].clientY;vx=vy=0;e.preventDefault();},{passive:false});
+    window.addEventListener('touchmove',e=>{if(!drag)return;vx=(e.touches[0].clientX-lx)*.005;vy=(e.touches[0].clientY-ly)*.005;rY+=vx;rX=Math.max(-Math.PI/2,Math.min(Math.PI/2,rX+vy));lx=e.touches[0].clientX;ly=e.touches[0].clientY;});
+    window.addEventListener('touchend',()=>{drag=false;});
+  }
+}
+// Main globe — Earth with continents
+makeGlobe(document.getElementById('globe'),{dotCount:60,earth:true});
+// Mini planet globes — alien worlds
+document.querySelectorAll('canvas.mglo').forEach((c,i)=>makeGlobe(c,{mini:true,dotCount:18,spin:i%2===0?.002:.0018}));
+
+// ── MULTI-VESSEL PATH SYSTEM ────────────────────────────────────────────
+const vesselData=[
+  {img:'assets/icons/Vessel1.png',cls:'CARGO TIER-1',manifest:'400 KILO TON [HELIUM-3]',crew:'8',dest:'NEW BRAZIL',qt:'72 HRS'},
+  {img:'assets/icons/Vessel2.png',cls:'HAULER CLASS-3',manifest:'QUINIUM BULK FREIGHT',crew:'12',dest:'TERRA PRIME PORT-B',qt:'96 HRS'},
+  {img:'assets/icons/Vessel3.png',cls:'INTERCEPTOR MARK-9',manifest:'DIPLOMATIC COURIER — SEALED',crew:'3',dest:'TERRA PRIME PORT-A',qt:'28 HRS'},
+  {img:'assets/icons/Vessel4.png',cls:'FREIGHTER CLASS-7',manifest:'AURITE ORE / CONTRABAND?',crew:'22',dest:'TERRA PRIME PORT-B',qt:'114 HRS'},
+];
+
+const pathCanvas=document.getElementById('path-canvas');
+const pCtx=pathCanvas.getContext('2d');
+function resizePath(){const c=document.getElementById('center');pathCanvas.width=c.offsetWidth;pathCanvas.height=c.offsetHeight;}
+resizePath();window.addEventListener('resize',resizePath);
+
+// Entry vectors — spread around edges
+const entries=[
+  {fx:.5,  fy:.03},  // top center
+  {fx:.82, fy:.06},  // top right
+  {fx:.97, fy:.22},  // right upper
+  {fx:.97, fy:.50},  // right mid
+  {fx:.97, fy:.72},  // right lower
+  {fx:.65, fy:.97},  // bottom right
+  {fx:.50, fy:.97},  // bottom center-right
+];
+
+// 3 simultaneous ships — one active (approaching), others on standby at entry points
+const SHIP_COUNT=3;
+let ships=[];
+let nextVesselIdx=0;
+
+function randDestLatLon(){
+  // Random point on sphere surface, biased away from poles
+  const lat=(Math.random()-.5)*1.2; // -69 to +69 degrees in radians
+  const lon=Math.random()*Math.PI*2;
+  return{lat,lon};
+}
+
+function projectDestToScreen(dest, canvasW, canvasH, globeCX, globeCY, globeR){
+  // Fixed position on globe face — no rotation tracking
+  // dest.lat/lon used as fixed 2D offset within globe circle
+  const offX = Math.cos(dest.lon) * Math.sin(dest.lat) * globeR * 0.7;
+  const offY = Math.sin(dest.lon) * globeR * 0.7;
+  return{
+    sx: globeCX + offX,
+    sy: globeCY + offY,
+    visible: true
+  };
+}
+
+function spawnShip(slotIdx){
+  const ep=entries[(nextVesselIdx+slotIdx*2)%entries.length];
+  const vd=vesselData[nextVesselIdx%vesselData.length];
+  return{
+    fx:ep.fx,fy:ep.fy,
+    dest: randDestLatLon(), // random destination on globe surface
+    progress: slotIdx===0 ? 0 : -1,
+    waitDelay: slotIdx * 18000,
+    startT: performance.now() + slotIdx*18000,
+    dur: 22000 + Math.random()*8000,
+    vd,
+    slotIdx,
+    done:false,
+  };
+}
+
+// Init 3 ships
+for(let i=0;i<SHIP_COUNT;i++){ships.push(spawnShip(i));nextVesselIdx++;}
+
+// Update vessel info card with leading ship
+function updateVesselCard(ship){
+  const v=ship.vd;
+  document.getElementById('vc-ship-img').src=v.img;
+  document.getElementById('vd-class').textContent=v.cls;
+  document.getElementById('vd-manifest').textContent=v.manifest;
+  document.getElementById('vd-crew').textContent=v.crew;
+  document.getElementById('vd-dest').textContent=v.dest;
+  document.getElementById('vd-qt').textContent=v.qt;
+}
+updateVesselCard(ships[0]);
+
+['btn-approve','btn-inspect','btn-flag'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',()=>{
+    // Reset the leading ship, queue next
+    ships[0].done=true;
+  });
+});
+
+function drawPaths(now){
+  const c=pathCanvas;
+  pCtx.clearRect(0,0,c.width,c.height);
+  const gcx=c.width/2,gcy=c.height/2;
+  const globeR=c.height*0.46*0.94; // approximate rendered globe radius
+
+  ships.forEach((ship,idx)=>{
+    if(ship.done){
+      nextVesselIdx++;
+      ships[idx]=spawnShip(0);
+      ships[idx].startT=now+(idx*3000);
+      updateVesselCard(ships.find(s=>!s.done&&s.progress>=0)||ships[0]);
+      return;
+    }
+
+    const elapsed=now-ship.startT;
+    if(elapsed<0){
+      // Standby dot at entry point
+      const sx=ship.fx*c.width,sy=ship.fy*c.height;
+      const pulse=.3+.3*Math.sin(now*.003+idx*2);
+      pCtx.save();
+      pCtx.strokeStyle=`rgba(0,229,255,${pulse})`;pCtx.lineWidth=1;
+      pCtx.beginPath();pCtx.arc(sx,sy,4,0,Math.PI*2);pCtx.stroke();
+      pCtx.fillStyle=`rgba(0,229,255,${pulse*.5})`;
+      pCtx.beginPath();pCtx.arc(sx,sy,2,0,Math.PI*2);pCtx.fill();
+      pCtx.fillStyle='rgba(0,229,255,0.35)';pCtx.font='6px Reconex,monospace';
+      pCtx.fillText('STANDBY',sx+(sx>gcx?-55:8),sy-8);
+      pCtx.restore();
+      return;
+    }
+
+    ship.progress=Math.min(elapsed/ship.dur,1);
+    const ease=ship.progress<.5?2*ship.progress*ship.progress:1-Math.pow(-2*ship.progress+2,2)/2;
+    const sx=ship.fx*c.width,sy=ship.fy*c.height;
+
+    // Project destination onto current globe rotation
+    const dest=projectDestToScreen(ship.dest, c.width, c.height, gcx, gcy, globeR);
+    const ex=dest.sx, ey=dest.sy;
+
+    pCtx.save();
+    // Approach line — entry to destination point on globe
+    const lineAlpha=idx===0?.38:.18;
+    pCtx.strokeStyle=`rgba(200,240,255,${lineAlpha})`;pCtx.lineWidth=1;
+    pCtx.beginPath();pCtx.moveTo(sx,sy);pCtx.lineTo(ex,ey);pCtx.stroke();
+
+    // Entry dot
+    pCtx.fillStyle='rgba(0,229,255,0.6)';
+    pCtx.beginPath();pCtx.arc(sx,sy,3,0,Math.PI*2);pCtx.fill();
+
+    // Destination marker on globe surface (only if visible side)
+    if(dest.visible){
+      const pulse2=.4+.4*Math.sin(now*.003+idx*0.7);
+      pCtx.strokeStyle=`rgba(0,229,255,${.5+pulse2*.3})`;pCtx.lineWidth=1;
+      pCtx.beginPath();pCtx.arc(ex,ey,4+pulse2*2,0,Math.PI*2);pCtx.stroke();
+      pCtx.fillStyle='rgba(0,229,255,0.7)';
+      pCtx.beginPath();pCtx.arc(ex,ey,2,0,Math.PI*2);pCtx.fill();
+    }
+
+    // Moving vessel dot along line
+    const bx=sx+(ex-sx)*ease,by=sy+(ey-sy)*ease;
+    const pulse=.5+.5*Math.sin(now*.004+idx*1.5);
+    const isLead=idx===0;
+    const dotCol=isLead?`rgba(0,229,255,${.6+pulse*.35})`:`rgba(0,180,220,${.35+pulse*.2})`;
+    pCtx.strokeStyle=dotCol;pCtx.lineWidth=1;
+    pCtx.beginPath();pCtx.arc(bx,by,isLead?5+pulse*2:3+pulse,0,Math.PI*2);pCtx.stroke();
+    pCtx.fillStyle=isLead?'rgba(0,229,255,.95)':'rgba(0,180,220,.7)';
+    pCtx.beginPath();pCtx.arc(bx,by,isLead?2.5:1.5,0,Math.PI*2);pCtx.fill();
+
+    // Labels on lead ship only
+    if(isLead){
+      const lx2=sx+(sx>gcx?-120:8),ly2=sy;
+      pCtx.fillStyle='rgba(0,229,255,0.55)';pCtx.font='7px Reconex,monospace';
+      pCtx.fillText('CURRENT INBOUND',lx2,ly2-12);
+      pCtx.fillText('[ DISTANCE    ]',lx2,ly2+2);
+      const dist=Math.round(3551763*(1-ease)+2000);
+      pCtx.fillText(`${dist.toLocaleString()} m`,lx2,ly2+14);
+    }
+    pCtx.restore();
+
+    if(ship.progress>=1) ship.done=true;
+  });
+}
+
+// ── TRADE CHART (slow) ─────────────────────────────────────────────────
+const tradeC=document.getElementById('trade-canvas');
+const tCtx=tradeC.getContext('2d');
+const NCAND=55;let candles=[];let lastCT=0;
+const CANDLE_SPEED=4000; // 4 seconds per candle — slow
+
+function newCandle(prev){
+  const open=prev?prev.close:100+Math.random()*30;
+  const close=Math.max(40,open+(Math.random()-.47)*6);
+  return{open,close,high:Math.max(open,close)+Math.random()*2.5,low:Math.min(open,close)-Math.random()*2.5};
+}
+for(let i=0;i<NCAND;i++)candles.push(newCandle(candles[i-1]));
+
+function drawTrade(now){
+  const wrap=document.getElementById('trade-canvas-wrap');
+  tradeC.width=wrap.offsetWidth;tradeC.height=wrap.offsetHeight;
+  const W=tradeC.width,H=tradeC.height;
+  if(W<10||H<10)return;
+  if(now-lastCT>CANDLE_SPEED){candles.push(newCandle(candles[candles.length-1]));if(candles.length>NCAND)candles.shift();lastCT=now;}
+  const prices=candles.flatMap(c=>[c.high,c.low]);
+  const mn=Math.min(...prices),mx=Math.max(...prices),rng=mx-mn||1;
+  const cw=W/NCAND,pad=H*.06;
+  const py=v=>H-pad-(v-mn)/rng*(H-pad*2);
+  tCtx.clearRect(0,0,W,H);
+  [.25,.5,.75].forEach(f=>{tCtx.strokeStyle='rgba(0,229,255,.05)';tCtx.lineWidth=1;tCtx.beginPath();tCtx.moveTo(0,H*f);tCtx.lineTo(W,H*f);tCtx.stroke();});
+  candles.forEach((c,i)=>{
+    const x=i*cw+cw*.15,w=cw*.7;const green=c.close>=c.open;
+    const col=green?'rgba(80,255,140,.85)':'rgba(230,60,90,.85)';
+    tCtx.strokeStyle=col;tCtx.lineWidth=1;
+    tCtx.beginPath();tCtx.moveTo(x+w/2,py(c.high));tCtx.lineTo(x+w/2,py(c.low));tCtx.stroke();
+    tCtx.fillStyle=col;tCtx.fillRect(x,py(Math.max(c.open,c.close)),w,Math.max(1,Math.abs(py(c.open)-py(c.close))));
+  });
+  const MA=10;tCtx.beginPath();tCtx.strokeStyle='rgba(255,180,0,.6)';tCtx.lineWidth=1.5;
+  candles.forEach((c,i)=>{if(i<MA)return;const avg=candles.slice(i-MA,i).reduce((a,b)=>a+b.close,0)/MA;const x=i*cw+cw*.5;i===MA?tCtx.moveTo(x,py(avg)):tCtx.lineTo(x,py(avg));});
+  tCtx.stroke();
+}
+
+// STOCKS
+const sBase=[.22,-.13,.16,-.13,.11,-.02,.04,-.01];
+function updateStocks(){['s1','s2','s3','s4','s5','s6','s7','s8'].forEach((id,i)=>{const d=sBase[i]+(Math.random()-.5)*.04;const el=document.getElementById(id);el.textContent=(d>=0?'+':'')+d.toFixed(2)+'%';el.className='spct '+(d>=0?'up':'dn');});}
+setInterval(updateStocks,5000);
+
+// TRAFFIC CLICKS
+document.querySelectorAll('#inbound-btns .tbtn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#inbound-btns .tbtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');}));
+document.querySelectorAll('#outbound-btns .tbtn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#outbound-btns .tbtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');}));
+
+
+// ── PLANETARY NEWS SYSTEM ──────────────────────────────────────────────
+const planetNews = [
+  // TERRA PRIME scenarios
+  [
+    {cat:'TRADE DEFICIT',   text:'Terra Prime records Q3 trade surplus of 4.2T AUs — Helium-3 exports outpace projections by 18%.', unrest:false},
+    {cat:'HOT GOODS',       text:'Crystalline water ice from Europa hitting record prices; demand from Terra orbital stations up 340%.', unrest:false},
+    {cat:'SOCIO-ECONOMIC',  text:'New Brazil megacity reports 12% unemployment surge following automated dock worker displacement.', unrest:false},
+    {cat:'GEO-POLITICAL',   text:'Ninefold Compact summit delayed; Terra Prime delegation disputes Belt Authority taxation clauses.', unrest:false},
+    {cat:'CIVIL UNREST',    text:'ALERT: Dockworker strike at Port-A entering day 9. Commander override may be required for Vessel clearance.', unrest:true},
+    {cat:'TREND REPORT',    text:'Aurite ore futures trending +22% on back of new reactor licensing across inner planets.', unrest:false},
+    {cat:'TRADE DEFICIT',   text:'Import imbalance with Jovian Reach widening; Terra Prime magistrate calls for tariff review.', unrest:false},
+    {cat:'HOT GOODS',       text:'Synthetic protein supplements overtake raw grain as top inbound cargo class for second consecutive quarter.', unrest:false},
+    {cat:'SOCIO-ECONOMIC',  text:'Terra Prime population crosses 11 billion; orbital housing expansion approved by Ninefold Compact assembly.', unrest:false},
+    {cat:'GEO-POLITICAL',   text:'Diplomatic corridor between Terra Prime and Ares Station formally reinstated after 14-month suspension.', unrest:false},
+  ],
+  // ARES STATION scenarios
+  [
+    {cat:'TRADE DEFICIT',   text:'Ares Station posts 6.8T AU trade deficit; iron ore surplus failing to offset Helium-3 import costs.', unrest:false},
+    {cat:'HOT GOODS',       text:'Terraforming enzyme compounds now most valuable export; bidding wars reported among Belt merchants.', unrest:false},
+    {cat:'SOCIO-ECONOMIC',  text:'Ares Station median income up 8% following Compact infrastructure grants — first rise in six years.', unrest:false},
+    {cat:'GEO-POLITICAL',   text:'Ares Station governor issues formal protest over Terra Prime vessel inspection delays at Port-B.', unrest:false},
+    {cat:'CIVIL UNREST',    text:'ALERT: Armed militia activity reported near Ares Station cargo bay sectors 7 through 12. Elevated threat.', unrest:true},
+    {cat:'TREND REPORT',    text:'Ares Station rare mineral index up 31% following discovery of subsurface iridium deposits in Sector 4.', unrest:false},
+    {cat:'TRADE DEFICIT',   text:'Food import dependency at 67% — Ares Station agricultural council urges emergency hydroponic expansion.', unrest:false},
+    {cat:'HOT GOODS',       text:'Military-grade shielding components trending as inter-station tensions rise across the mid-belt corridor.', unrest:false},
+    {cat:'SOCIO-ECONOMIC',  text:'Ares Station education reform bill passes — free technical training for 40,000 displaced dock workers.', unrest:false},
+    {cat:'GEO-POLITICAL',   text:'Ares-Terra transit treaty renegotiation stalls over STC jurisdiction disputes in shared orbital lanes.', unrest:false},
+  ],
+  // JOVIAN REACH scenarios
+  [
+    {cat:'TRADE DEFICIT',   text:'Jovian Reach energy surplus drives 14T AU export boom; inner planets competing for allocation contracts.', unrest:false},
+    {cat:'HOT GOODS',       text:'Europa subsurface brine — newly certified for consumption — now the highest-value liquid cargo in the system.', unrest:false},
+    {cat:'SOCIO-ECONOMIC',  text:'Jovian Reach colony population drops 3% as radiation exposure policies tighten worker rotation schedules.', unrest:false},
+    {cat:'GEO-POLITICAL',   text:'Jovian Reach formally requests permanent STC representative seat on Ninefold Compact security council.', unrest:false},
+    {cat:'CIVIL UNREST',    text:'ALERT: Separatist movement gaining traction in Callisto sector — three cargo transports seized this week.', unrest:true},
+    {cat:'TREND REPORT',    text:'Jovian magnetosphere energy capture tech licensed to Belt Authority — projected revenue: 800B AU over 5 years.', unrest:false},
+    {cat:'TRADE DEFICIT',   text:'Restricted zone expansion limits outbound shipping lanes; 22 vessels rerouted through secondary corridors.', unrest:false},
+    {cat:'HOT GOODS',       text:'Titan methane derivatives surging — demand from Terra Prime industrial sector up 190% year-on-year.', unrest:false},
+    {cat:'SOCIO-ECONOMIC',  text:'Jovian Reach life extension program approved; average worker contract extended from 18 to 30 months.', unrest:false},
+    {cat:'GEO-POLITICAL',   text:'Ganymede relay station dispute with Belt Authority escalates; STC asked to enforce neutral zone protocols.', unrest:false},
+  ],
+];
+
+const planetNewsIndices=[0,0,0]; // current index per planet
+
+function rotatePlanetNews(){
+  for(let p=0;p<3;p++){
+    const idx=planetNewsIndices[p];
+    const item=planetNews[p][idx];
+    const catEl=document.getElementById(`pcat-${p}`);
+    const newsEl=document.getElementById(`pnews-${p}`);
+    if(catEl) catEl.textContent=item.cat;
+    if(newsEl){
+      newsEl.textContent=item.text;
+      newsEl.className=item.unrest?'pnews unrest':'pnews';
+    }
+    // Advance to random next item (not same as current)
+    let next=idx;
+    while(next===idx) next=Math.floor(Math.random()*planetNews[p].length);
+    planetNewsIndices[p]=next;
+  }
+}
+
+// Initial populate + cycle every 15s
+rotatePlanetNews();
+setInterval(rotatePlanetNews, 15000);
+
+// MAIN LOOP
+function loop(now){drawPaths(now);drawTrade(now);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
